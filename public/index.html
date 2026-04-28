@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Soroban Security Scanner</title>
+    <meta name="description" content="Security scanner for Soroban smart contracts with offline functionality">
+    <meta name="theme-color" content="#2563eb">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
+    
+    <!-- Icons -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180x180.png">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 3rem;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+        
+        .scanner-section {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .section-title {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            color: #1f2937;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .input-field {
+            flex: 1;
+            padding: 0.75rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+        
+        .input-field:focus {
+            outline: none;
+            border-color: #2563eb;
+        }
+        
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+            font-weight: 600;
+        }
+        
+        .btn-primary {
+            background: #2563eb;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #1d4ed8;
+        }
+        
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+        
+        .btn-danger {
+            background: #dc2626;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #b91c1c;
+        }
+        
+        .results-section {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .scan-result {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .scan-header {
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .contract-id {
+            font-family: monospace;
+            background: #f3f4f6;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.875rem;
+        }
+        
+        .security-score {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+        
+        .score-high { color: #dc2626; }
+        .score-medium { color: #f59e0b; }
+        .score-low { color: #10b981; }
+        
+        .vulnerability {
+            background: #fef2f2;
+            border-left: 4px solid #dc2626;
+            padding: 0.75rem;
+            margin-bottom: 0.5rem;
+            border-radius: 0 4px 4px 0;
+        }
+        
+        .vulnerability.medium {
+            background: #fffbeb;
+            border-left-color: #f59e0b;
+        }
+        
+        .vulnerability.low {
+            background: #f0fdf4;
+            border-left-color: #10b981;
+        }
+        
+        .vulnerability-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        
+        .vulnerability-severity {
+            display: inline-block;
+            padding: 0.125rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        
+        .severity-high {
+            background: #dc2626;
+            color: white;
+        }
+        
+        .severity-medium {
+            background: #f59e0b;
+            color: white;
+        }
+        
+        .severity-low {
+            background: #10b981;
+            color: white;
+        }
+        
+        .offline-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .offline-indicator.online {
+            background: #10b981;
+            color: white;
+        }
+        
+        .offline-indicator.offline {
+            background: #dc2626;
+            color: white;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+        
+        .history-grid {
+            display: grid;
+            gap: 1rem;
+        }
+        
+        .history-item {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .history-info {
+            flex: 1;
+        }
+        
+        .history-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .btn-small {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.875rem;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f4f6;
+            border-top: 2px solid #2563eb;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 2rem;
+            color: #6b7280;
+        }
+        
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .feature-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .feature-icon {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+        }
+        
+        .feature-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #1f2937;
+        }
+        
+        .feature-description {
+            color: #6b7280;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 Soroban Security Scanner</h1>
+            <p class="subtitle">Security analysis for Soroban smart contracts with offline support</p>
+        </header>
+        
+        <!-- Connection Status Indicator -->
+        <div id="connection-status" class="offline-indicator online" data-connection-status="Online">
+            <span class="status-dot"></span>
+            <span class="status-text">Online</span>
+        </div>
+        
+        <!-- Features Section -->
+        <section class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">🛡️</div>
+                <h3 class="feature-title">Security Analysis</h3>
+                <p class="feature-description">Comprehensive vulnerability detection for Soroban contracts</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📱</div>
+                <h3 class="feature-title">Offline Support</h3>
+                <p class="feature-description">Scan contracts and view results without internet connection</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔄</div>
+                <h3 class="feature-title">Auto Sync</h3>
+                <p class="feature-description">Queue scans and sync automatically when connection is restored</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">💾</div>
+                <h3 class="feature-title">Local Storage</h3>
+                <p class="feature-description">Cache scan results and security rules for offline access</p>
+            </div>
+        </section>
+        
+        <!-- Scanner Section -->
+        <section class="scanner-section">
+            <h2 class="section-title">Contract Scanner</h2>
+            
+            <div class="input-group">
+                <input 
+                    type="text" 
+                    id="contract-input" 
+                    class="input-field" 
+                    placeholder="Enter contract ID (e.g., CABCDEFGHIJK...)"
+                    pattern="C[A-Z2-7]{55}"
+                >
+                <button id="scan-btn" class="btn btn-primary" onclick="scanContract()">
+                    Scan Contract
+                </button>
+            </div>
+            
+            <div id="scan-loading" style="display: none;" class="loading"></div>
+            <div id="scan-error" style="display: none; color: #dc2626; margin-top: 0.5rem;"></div>
+        </section>
+        
+        <!-- Results Section -->
+        <section id="results-section" class="results-section" style="display: none;">
+            <h2 class="section-title">Scan Results</h2>
+            <div id="scan-results"></div>
+        </section>
+        
+        <!-- History Section -->
+        <section class="results-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2 class="section-title">Scan History</h2>
+                <div>
+                    <button class="btn btn-secondary btn-small" onclick="loadHistory()">Refresh</button>
+                    <button class="btn btn-danger btn-small" onclick="clearHistory()">Clear All</button>
+                </div>
+            </div>
+            
+            <div id="history-loading" style="display: none;" class="loading"></div>
+            <div id="history-content" class="history-grid"></div>
+        </section>
+        
+        <!-- Offline Controls -->
+        <section class="scanner-section">
+            <h2 class="section-title">Offline Controls</h2>
+            <div class="input-group">
+                <button class="btn btn-secondary" onclick="showOfflineStatus()">Show Status</button>
+                <button class="btn btn-secondary" onclick="forceSync()">Force Sync</button>
+                <button class="btn btn-danger" onclick="clearOfflineData()">Clear Offline Data</button>
+            </div>
+            <div id="offline-status" style="display: none; margin-top: 1rem; padding: 1rem; background: #f3f4f6; border-radius: 8px;"></div>
+        </section>
+    </div>
+
+    <!-- Load offline functionality -->
+    <script src="/offline-storage.js"></script>
+    <script src="/offline-sync.js"></script>
+    <script src="/offline-integration.js"></script>
+    
+    <script>
+        let currentScanResult = null;
+        
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', () => {
+            loadHistory();
+            setupServiceWorker();
+        });
+        
+        // Setup service worker registration
+        async function setupServiceWorker() {
+            if ('serviceWorker' in navigator) {
+                try {
+                    const registration = await navigator.serviceWorker.register('/sw.js');
+                    console.log('Service worker registered:', registration);
+                } catch (error) {
+                    console.error('Service worker registration failed:', error);
+                }
+            }
+        }
+        
+        // Scan contract function
+        async function scanContract() {
+            const contractInput = document.getElementById('contract-input');
+            const contractId = contractInput.value.trim();
+            const scanBtn = document.getElementById('scan-btn');
+            const loading = document.getElementById('scan-loading');
+            const error = document.getElementById('scan-error');
+            
+            // Reset UI
+            error.style.display = 'none';
+            loading.style.display = 'inline-block';
+            scanBtn.disabled = true;
+            
+            try {
+                // Validate contract ID
+                if (!contractId || !/^C[A-Z2-7]{55}$/.test(contractId)) {
+                    throw new Error('Invalid contract ID format');
+                }
+                
+                // Use enhanced fetch with offline fallback
+                const response = await window.securityScannerSync.fetchWithFallback('/api/scan/' + contractId);
+                const result = await response.json();
+                
+                if (result.offline) {
+                    // Show offline notification
+                    showNotification('Scan queued - will execute when online', 'info');
+                } else {
+                    // Display results
+                    displayScanResult(result.data);
+                    currentScanResult = result.data;
+                    
+                    // Store locally
+                    if (window.securityScannerStorage) {
+                        window.securityScannerStorage.storeScanResult(result.data);
+                    }
+                }
+                
+            } catch (err) {
+                error.textContent = err.message;
+                error.style.display = 'block';
+            } finally {
+                loading.style.display = 'none';
+                scanBtn.disabled = false;
+            }
+        }
+        
+        // Display scan results
+        function displayScanResult(result) {
+            const resultsSection = document.getElementById('results-section');
+            const resultsContainer = document.getElementById('scan-results');
+            
+            const scoreClass = result.score >= 70 ? 'score-high' : result.score >= 40 ? 'score-medium' : 'score-low';
+            
+            let vulnerabilitiesHtml = '';
+            if (result.vulnerabilities && result.vulnerabilities.length > 0) {
+                vulnerabilitiesHtml = result.vulnerabilities.map(vuln => `
+                    <div class="vulnerability ${vuln.severity.toLowerCase()}">
+                        <div class="vulnerability-title">${vuln.name}</div>
+                        <span class="vulnerability-severity severity-${vuln.severity.toLowerCase()}">${vuln.severity}</span>
+                        <div>${vuln.description}</div>
+                        <div style="font-size: 0.875rem; color: #6b7280; margin-top: 0.25rem;">
+                            Location: ${vuln.location} | Confidence: ${(vuln.confidence * 100).toFixed(0)}%
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                vulnerabilitiesHtml = '<div style="color: #10b981; font-weight: 600;">✅ No vulnerabilities detected</div>';
+            }
+            
+            resultsContainer.innerHTML = `
+                <div class="scan-result">
+                    <div class="scan-header">
+                        <div>
+                            <div class="contract-id">${result.contractId}</div>
+                            <div style="color: #6b7280; font-size: 0.875rem;">
+                                Scanned: ${new Date(result.timestamp).toLocaleString()}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="security-score ${scoreClass}">${result.score}/100</div>
+                    <div style="margin-bottom: 1rem;">
+                        <strong>Security Level:</strong> ${result.summary.riskLevel}<br>
+                        <strong>Vulnerabilities:</strong> ${result.summary.total} 
+                        (High: ${result.summary.high}, Medium: ${result.summary.medium}, Low: ${result.summary.low})
+                    </div>
+                    <div>
+                        <h4 style="margin-bottom: 0.5rem;">Vulnerabilities Found:</h4>
+                        ${vulnerabilitiesHtml}
+                    </div>
+                </div>
+            `;
+            
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        // Load scan history
+        async function loadHistory() {
+            const historyContent = document.getElementById('history-content');
+            const loading = document.getElementById('history-loading');
+            
+            loading.style.display = 'inline-block';
+            
+            try {
+                // Try online first, fallback to offline storage
+                let response;
+                try {
+                    response = await fetch('/api/history');
+                } catch (e) {
+                    // Fallback to offline storage
+                    if (window.securityScannerStorage) {
+                        const offlineResults = await window.securityScannerStorage.getAllScanResults();
+                        displayHistory(offlineResults.scans);
+                        return;
+                    }
+                    throw e;
+                }
+                
+                const result = await response.json();
+                displayHistory(result.data);
+                
+                // Cache results for offline use
+                if (window.securityScannerStorage) {
+                    result.data.forEach(scan => window.securityScannerStorage.storeScanResult(scan));
+                }
+                
+            } catch (error) {
+                console.error('Failed to load history:', error);
+                historyContent.innerHTML = '<div class="empty-state">Failed to load scan history</div>';
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+        
+        // Display history
+        function displayHistory(scans) {
+            const historyContent = document.getElementById('history-content');
+            
+            if (!scans || scans.length === 0) {
+                historyContent.innerHTML = '<div class="empty-state">No scan history available</div>';
+                return;
+            }
+            
+            historyContent.innerHTML = scans.map(scan => {
+                const scoreClass = scan.score >= 70 ? 'score-high' : scan.score >= 40 ? 'score-medium' : 'score-low';
+                
+                return `
+                    <div class="history-item">
+                        <div class="history-info">
+                            <div class="contract-id">${scan.contractId}</div>
+                            <div style="color: #6b7280; font-size: 0.875rem;">
+                                ${new Date(scan.timestamp).toLocaleString()} | 
+                                Score: <span class="${scoreClass}">${scan.score}/100</span> |
+                                Issues: ${scan.summary.total}
+                            </div>
+                        </div>
+                        <div class="history-actions">
+                            <button class="btn btn-primary btn-small" onclick="viewResult('${scan.scanId}')">View</button>
+                            <button class="btn btn-secondary btn-small" onclick="favoriteContract('${scan.contractId}')">⭐</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // View specific result
+        async function viewResult(scanId) {
+            if (window.securityScannerStorage) {
+                const result = await window.securityScannerStorage.getScanResult(scanId);
+                if (result) {
+                    displayScanResult(result);
+                    document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+                }
+            }
+        }
+        
+        // Favorite contract
+        async function favoriteContract(contractId) {
+            if (window.securityScannerStorage) {
+                await window.securityScannerStorage.addToFavorites(contractId);
+                showNotification('Contract added to favorites', 'success');
+            }
+        }
+        
+        // Clear history
+        async function clearHistory() {
+            if (confirm('Are you sure you want to clear all scan history?')) {
+                try {
+                    await fetch('/api/history', { method: 'DELETE' });
+                    if (window.securityScannerStorage) {
+                        await window.securityScannerStorage.clearAll();
+                    }
+                    loadHistory();
+                    showNotification('History cleared', 'success');
+                } catch (error) {
+                    console.error('Failed to clear history:', error);
+                }
+            }
+        }
+        
+        // Show offline status
+        async function showOfflineStatus() {
+            const statusDiv = document.getElementById('offline-status');
+            
+            if (window.securityScannerSync) {
+                const status = window.securityScannerSync.getSyncStatus();
+                const stats = await status.storageStats;
+                
+                statusDiv.innerHTML = `
+                    <strong>Offline Status:</strong><br>
+                    Online: ${status.isOnline}<br>
+                    Sync in Progress: ${status.syncInProgress}<br>
+                    Storage Stats:<br>
+                    - Scan Results: ${stats['scan-results'] || 0}<br>
+                    - Security Rules: ${stats['security-rules'] || 0}<br>
+                    - Cached API: ${stats['api-cache'] || 0}<br>
+                    - Queued Scans: ${stats['scan-queue'] || 0}<br>
+                    - Favorites: ${stats['favorites'] || 0}
+                `;
+                statusDiv.style.display = 'block';
+            }
+        }
+        
+        // Force sync
+        async function forceSync() {
+            if (window.securityScannerSync) {
+                const success = await window.securityScannerSync.forceSync();
+                if (success) {
+                    showNotification('Sync initiated', 'success');
+                } else {
+                    showNotification('Cannot sync - offline', 'error');
+                }
+            }
+        }
+        
+        // Clear offline data
+        async function clearOfflineData() {
+            if (confirm('Are you sure you want to clear all offline data?')) {
+                if (window.securityScannerSync) {
+                    await window.securityScannerSync.clearAllData();
+                    showNotification('Offline data cleared', 'success');
+                    loadHistory();
+                }
+            }
+        }
+        
+        // Show notification
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 80px;
+                right: 20px;
+                padding: 1rem;
+                border-radius: 8px;
+                color: white;
+                z-index: 1001;
+                max-width: 300px;
+            `;
+            
+            switch (type) {
+                case 'success':
+                    notification.style.background = '#10b981';
+                    break;
+                case 'error':
+                    notification.style.background = '#dc2626';
+                    break;
+                default:
+                    notification.style.background = '#2563eb';
+            }
+            
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 3000);
+        }
+        
+        // Handle Enter key in contract input
+        document.getElementById('contract-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                scanContract();
+            }
+        });
+    </script>
+</body>
+</html>
